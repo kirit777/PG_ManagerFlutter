@@ -1,0 +1,40 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid));
+    }
+
+    function belongsToBusiness(businessId) {
+      return isSignedIn()
+        && userDoc().exists()
+        && userDoc().data.isActive == true
+        && userDoc().data.businessId == businessId;
+    }
+
+    function isOwnerOrManager(businessId) {
+      return belongsToBusiness(businessId)
+        && (userDoc().data.role == 'owner' || userDoc().data.role == 'manager');
+    }
+
+    // Private Tenant KYC & Agreement Documents (Strictly Owner/Manager only)
+    match /businesses/{businessId}/tenants/{tenantId}/{allPaths=**} {
+      allow read, write: if isOwnerOrManager(businessId)
+        && request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Property, Room, Expense & Complaint Attachments
+    match /businesses/{businessId}/{folder}/{allPaths=**} {
+      allow read: if belongsToBusiness(businessId)
+        && folder != 'tenants';
+      allow write: if belongsToBusiness(businessId)
+        && folder != 'tenants'
+        && request.resource.size < 10 * 1024 * 1024;
+    }
+  }
+}

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pg_manager/core/constants/app_constants.dart';
 import 'package:pg_manager/core/constants/role_permissions.dart';
+import 'package:pg_manager/core/localization/app_strings.dart';
 import 'package:pg_manager/core/theme/app_colors.dart';
 import 'package:pg_manager/core/theme/app_spacing.dart';
 import 'package:pg_manager/core/utils/formatters.dart';
@@ -14,6 +15,7 @@ import 'package:pg_manager/features/auth/providers/auth_provider.dart';
 import 'package:pg_manager/features/dashboard/providers/dashboard_provider.dart';
 import 'package:pg_manager/features/dashboard/widgets/activity_feed_tile.dart';
 import 'package:pg_manager/features/dashboard/widgets/property_selector_card.dart';
+import 'package:pg_manager/features/notifications/providers/notification_provider.dart';
 import 'package:pg_manager/presentation/routes/app_routes.dart';
 
 class HomeDashboardScreen extends ConsumerWidget {
@@ -24,44 +26,6 @@ class HomeDashboardScreen extends ConsumerWidget {
     if (hour < 12) return 'Good Morning';
     if (hour < 17) return 'Good Afternoon';
     return 'Good Evening';
-  }
-
-  void _openNotificationsSheet(BuildContext context, int unreadCount) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              0,
-              AppSpacing.md,
-              AppSpacing.lg,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Notifications',
-                  style: Theme.of(sheetContext).textTheme.titleLarge,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                PgEmptyState(
-                  icon: Icons.notifications_none_rounded,
-                  title: unreadCount > 0
-                      ? '$unreadCount Unread Alerts'
-                      : 'All Caught Up',
-                  message:
-                      'Rent reminders, agreement expiry alerts, and urgent maintenance updates will appear here.',
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   @override
@@ -81,8 +45,7 @@ class HomeDashboardScreen extends ConsumerWidget {
     final selectedPropertyId = ref.watch(selectedPropertyIdProvider);
     final properties = propertiesAsync.valueOrNull ?? const <PgProperty>[];
     final firstName = user.fullName.trim().split(RegExp(r'\s+')).first;
-    final unreadNotifications =
-        summaryAsync.valueOrNull?.unreadNotifications ?? 0;
+    final unreadNotifications = ref.watch(unreadNotificationCountProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -122,8 +85,7 @@ class HomeDashboardScreen extends ConsumerWidget {
                   color: colors.textPrimary,
                   size: 24,
                 ),
-                onPressed: () =>
-                    _openNotificationsSheet(context, unreadNotifications),
+                onPressed: () => context.push(AppRoutes.notifications),
               ),
               if (unreadNotifications > 0)
                 Positioned(
@@ -160,6 +122,7 @@ class HomeDashboardScreen extends ConsumerWidget {
           onRefresh: () async {
             ref.invalidate(accessiblePropertiesProvider);
             ref.invalidate(dashboardSummaryProvider);
+            ref.invalidate(operationalNotificationsProvider);
             await ref.read(dashboardSummaryProvider.future);
           },
           child: ListView(
@@ -173,7 +136,7 @@ class HomeDashboardScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                "Here's your PG overview today.",
+                context.tr('overview_subtitle'),
                 style: textTheme.bodyMedium?.copyWith(
                   color: colors.textSecondary,
                 ),
@@ -237,7 +200,8 @@ class _DashboardContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (properties.isEmpty && user.hasPermission(AppPermission.manageLocations))
+        if (properties.isEmpty &&
+            user.hasPermission(AppPermission.manageLocations))
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
             child: PgCard(
@@ -286,7 +250,7 @@ class _DashboardContent extends StatelessWidget {
           children: [
             Expanded(
               child: PgMetricTile(
-                label: 'Monthly Collection',
+                label: context.tr('monthly_collection'),
                 value: AppFormatters.currency(summary.monthlyCollection),
                 icon: Icons.account_balance_wallet_outlined,
                 tone: PgBadgeTone.success,
@@ -296,7 +260,7 @@ class _DashboardContent extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: PgMetricTile(
-                label: 'Pending Dues',
+                label: context.tr('pending_dues'),
                 value: AppFormatters.currency(summary.pendingDues),
                 icon: Icons.warning_amber_rounded,
                 tone: PgBadgeTone.error,
@@ -324,7 +288,7 @@ class _DashboardContent extends StatelessWidget {
               _VerticalStatDivider(color: colors.border),
               Expanded(
                 child: _CompactOperationalStat(
-                  label: 'Rooms',
+                  label: context.tr('tab_rooms'),
                   value: '${summary.totalRooms}',
                 ),
               ),
@@ -346,13 +310,13 @@ class _DashboardContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        const PgSectionHeader(title: 'Quick Actions'),
+        PgSectionHeader(title: context.tr('quick_actions')),
         const SizedBox(height: AppSpacing.xs),
         Row(
           children: [
             Expanded(
               child: PgQuickActionTile(
-                label: 'Add Tenant',
+                label: context.tr('add_tenant'),
                 icon: Icons.person_add_alt_1_outlined,
                 onTap: () {
                   if (!user.hasPermission(AppPermission.manageTenants)) {
@@ -369,7 +333,7 @@ class _DashboardContent extends StatelessWidget {
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: PgQuickActionTile(
-                label: 'Collect Rent',
+                label: context.tr('collect_rent'),
                 icon: Icons.currency_rupee_rounded,
                 onTap: () {
                   if (!user
@@ -387,7 +351,7 @@ class _DashboardContent extends StatelessWidget {
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: PgQuickActionTile(
-                label: 'Add Expense',
+                label: context.tr('add_expense'),
                 icon: Icons.receipt_long_outlined,
                 onTap: () {
                   if (!user.hasPermission(AppPermission.manageExpenses)) {
@@ -397,14 +361,14 @@ class _DashboardContent extends StatelessWidget {
                     );
                     return;
                   }
-                  context.go(AppRoutes.finance);
+                  context.push(AppRoutes.addExpense);
                 },
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: PgQuickActionTile(
-                label: 'Raise Complaint',
+                label: context.tr('raise_complaint'),
                 icon: Icons.build_circle_outlined,
                 onTap: () => context.push(AppRoutes.services),
               ),
@@ -413,7 +377,7 @@ class _DashboardContent extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
         PgSectionHeader(
-          title: 'Recent Activity',
+          title: context.tr('recent_activity'),
           actionLabel:
               summary.recentActivities.isNotEmpty ? 'Reports' : null,
           onActionTap: summary.recentActivities.isNotEmpty

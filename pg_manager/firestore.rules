@@ -1,0 +1,173 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function hasActiveProfile() {
+      return isSignedIn()
+        && userDoc().exists()
+        && userDoc().data.isActive == true;
+    }
+
+    function userBusinessId() {
+      return userDoc().data.businessId;
+    }
+
+    function userRole() {
+      return userDoc().data.role;
+    }
+
+    function belongsToBusiness(bizId) {
+      return hasActiveProfile() && userBusinessId() == bizId;
+    }
+
+    function isOwner(bizId) {
+      return belongsToBusiness(bizId) && userRole() == 'owner';
+    }
+
+    function isOwnerOrManager(bizId) {
+      return belongsToBusiness(bizId)
+        && (userRole() == 'owner' || userRole() == 'manager');
+    }
+
+    function canManageFinance(bizId) {
+      return belongsToBusiness(bizId)
+        && (userRole() == 'owner' || userRole() == 'manager' || userRole() == 'accountant');
+    }
+
+    function canAccessProperty(propertyId) {
+      return userRole() == 'owner'
+        || propertyId in userDoc().data.assignedPropertyIds;
+    }
+
+    // Users collection
+    match /users/{uid} {
+      allow read: if isSignedIn()
+        && (request.auth.uid == uid || belongsToBusiness(resource.data.businessId));
+      allow create: if isSignedIn() && request.auth.uid == uid;
+      allow update: if isSignedIn()
+        && (request.auth.uid == uid || isOwner(resource.data.businessId));
+      allow delete: if false;
+    }
+
+    // Businesses root workspace
+    match /businesses/{businessId} {
+      allow read: if belongsToBusiness(businessId);
+      allow create: if isSignedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if isOwner(businessId);
+      allow delete: if false;
+    }
+
+    // PG Properties / Locations
+    match /properties/{propertyId} {
+      allow read: if belongsToBusiness(resource.data.businessId)
+        && canAccessProperty(propertyId);
+      allow create: if isOwner(request.resource.data.businessId);
+      allow update: if isOwner(resource.data.businessId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+
+    // Rooms & Individual Beds
+    match /rooms/{roomId} {
+      allow read: if belongsToBusiness(resource.data.businessId)
+        && canAccessProperty(resource.data.propertyId);
+      allow create, update: if isOwnerOrManager(request.resource.data.businessId)
+        && canAccessProperty(request.resource.data.propertyId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+
+    match /beds/{bedId} {
+      allow read: if belongsToBusiness(resource.data.businessId)
+        && canAccessProperty(resource.data.propertyId);
+      allow create, update: if isOwnerOrManager(request.resource.data.businessId)
+        && canAccessProperty(request.resource.data.propertyId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+
+    // Tenants & KYC metadata
+    match /tenants/{tenantId} {
+      allow read: if belongsToBusiness(resource.data.businessId)
+        && canAccessProperty(resource.data.propertyId);
+      allow create, update: if isOwnerOrManager(request.resource.data.businessId)
+        && canAccessProperty(request.resource.data.propertyId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+
+    // Rent Invoices & Payment Transactions
+    match /rent_records/{recordId} {
+      allow read: if belongsToBusiness(resource.data.businessId)
+        && canAccessProperty(resource.data.propertyId);
+      allow create, update: if canManageFinance(request.resource.data.businessId)
+        && canAccessProperty(request.resource.data.propertyId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+
+    match /payments/{paymentId} {
+      allow read: if belongsToBusiness(resource.data.businessId)
+        && canAccessProperty(resource.data.propertyId);
+      allow create: if canManageFinance(request.resource.data.businessId)
+        && canAccessProperty(request.resource.data.propertyId);
+      allow update, delete: if isOwner(resource.data.businessId);
+    }
+
+    // Operational Expenses
+    match /expenses/{expenseId} {
+      allow read: if belongsToBusiness(resource.data.businessId)
+        && canAccessProperty(resource.data.propertyId);
+      allow create, update: if canManageFinance(request.resource.data.businessId)
+        && canAccessProperty(request.resource.data.propertyId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+
+    // Services & Complaints
+    match /complaints/{complaintId} {
+      allow read: if belongsToBusiness(resource.data.businessId)
+        && canAccessProperty(resource.data.propertyId);
+      allow create, update: if belongsToBusiness(request.resource.data.businessId)
+        && canAccessProperty(request.resource.data.propertyId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+
+    // Employees, Attendance & Salaries
+    match /employees/{employeeId} {
+      allow read: if isOwnerOrManager(resource.data.businessId);
+      allow create, update: if isOwnerOrManager(request.resource.data.businessId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+
+    match /salaries/{salaryId} {
+      allow read, create, update: if canManageFinance(request.resource.data.businessId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+
+    // Notices, Visitors, Activity Logs & Notifications
+    match /notices/{noticeId} {
+      allow read: if belongsToBusiness(resource.data.businessId);
+      allow create, update, delete: if isOwnerOrManager(request.resource.data.businessId);
+    }
+
+    match /visitors/{visitorId} {
+      allow read, create, update: if belongsToBusiness(request.resource.data.businessId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+
+    match /activity_logs/{activityId} {
+      allow read: if belongsToBusiness(resource.data.businessId);
+      allow create: if belongsToBusiness(request.resource.data.businessId);
+      allow update, delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow read, update: if belongsToBusiness(resource.data.businessId);
+      allow create: if belongsToBusiness(request.resource.data.businessId);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+  }
+}

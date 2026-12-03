@@ -1,3 +1,4 @@
+import 'package:pg_manager/core/localization/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -57,7 +58,7 @@ class _LocationsListScreenState extends ConsumerState<LocationsListScreen> {
         allItems.fold<int>(0, (sum, e) => sum + e.occupiedBeds);
 
     return Scaffold(
-      appBar: const PgAppBar(title: 'PG Locations'),
+      appBar: PgAppBar(title: context.tr('pg_locations')),
       body: SafeArea(
         child: Column(
           children: [

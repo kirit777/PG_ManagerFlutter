@@ -16,6 +16,7 @@ import 'package:pg_manager/data/models/app_user_model.dart';
 import 'package:pg_manager/data/models/pg_property_model.dart';
 import 'package:pg_manager/data/repositories/dashboard_repository_impl.dart';
 import 'package:pg_manager/domain/entities/activity_log.dart';
+import 'package:pg_manager/domain/entities/app_notification.dart';
 import 'package:pg_manager/domain/entities/app_user.dart';
 import 'package:pg_manager/domain/entities/dashboard_summary.dart';
 import 'package:pg_manager/domain/entities/otp_session.dart';
@@ -32,6 +33,7 @@ import 'package:pg_manager/domain/repositories/room_repository.dart';
 import 'package:pg_manager/domain/repositories/tenant_repository.dart';
 import 'package:pg_manager/features/auth/providers/auth_provider.dart';
 import 'package:pg_manager/features/dashboard/providers/dashboard_provider.dart';
+import 'package:pg_manager/features/notifications/providers/notification_provider.dart';
 import 'package:pg_manager/features/payments/providers/rent_provider.dart';
 import 'package:pg_manager/features/rooms/providers/room_provider.dart';
 import 'package:pg_manager/features/tenants/providers/tenant_provider.dart';
@@ -220,6 +222,9 @@ void main() {
             roomRepositoryProvider.overrideWithValue(_FakeRoomRepository()),
             tenantRepositoryProvider.overrideWithValue(_FakeTenantRepository()),
             rentRepositoryProvider.overrideWithValue(_FakeRentRepository()),
+            operationalNotificationsProvider.overrideWith(
+              (ref) async => const <AppNotificationItem>[],
+            ),
           ],
           child: const PgManagerApp(),
         ),

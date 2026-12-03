@@ -9,18 +9,29 @@ import 'package:pg_manager/features/auth/screens/profile_screen.dart';
 import 'package:pg_manager/features/auth/screens/register_screen.dart';
 import 'package:pg_manager/features/auth/screens/splash_screen.dart';
 import 'package:pg_manager/features/dashboard/screens/home_dashboard_screen.dart';
+import 'package:pg_manager/features/employees/screens/employee_detail_screen.dart';
+import 'package:pg_manager/features/employees/screens/employee_form_screen.dart';
+import 'package:pg_manager/features/employees/screens/employees_list_screen.dart';
+import 'package:pg_manager/features/expenses/screens/expense_form_screen.dart';
 import 'package:pg_manager/features/locations/screens/location_detail_screen.dart';
 import 'package:pg_manager/features/locations/screens/location_form_screen.dart';
 import 'package:pg_manager/features/locations/screens/locations_list_screen.dart';
-import 'package:pg_manager/features/more/screens/module_overview_screen.dart';
 import 'package:pg_manager/features/more/screens/more_screen.dart';
+import 'package:pg_manager/features/notices/screens/notices_screen.dart';
+import 'package:pg_manager/features/notifications/screens/notifications_screen.dart';
 import 'package:pg_manager/features/payments/screens/finance_screen.dart';
+import 'package:pg_manager/features/reports/screens/reports_screen.dart';
 import 'package:pg_manager/features/rooms/screens/room_detail_screen.dart';
 import 'package:pg_manager/features/rooms/screens/room_form_screen.dart';
 import 'package:pg_manager/features/rooms/screens/rooms_screen.dart';
+import 'package:pg_manager/features/services/screens/service_detail_screen.dart';
+import 'package:pg_manager/features/services/screens/service_form_screen.dart';
+import 'package:pg_manager/features/services/screens/services_list_screen.dart';
+import 'package:pg_manager/features/settings/screens/settings_screen.dart';
 import 'package:pg_manager/features/tenants/screens/tenant_detail_screen.dart';
 import 'package:pg_manager/features/tenants/screens/tenant_form_screen.dart';
 import 'package:pg_manager/features/tenants/screens/tenants_list_screen.dart';
+import 'package:pg_manager/features/visitors/screens/visitors_screen.dart';
 import 'package:pg_manager/presentation/routes/app_routes.dart';
 import 'package:pg_manager/presentation/widgets/main_shell_screen.dart';
 
@@ -152,6 +163,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
+      // Notifications Route (Phase 14)
+      GoRoute(
+        path: AppRoutes.notifications,
+        name: 'notifications',
+        builder: (context, state) => const NotificationsScreen(),
+      ),
+
+      // Expenses Routes (Phase 11)
+      GoRoute(
+        path: AppRoutes.addExpense,
+        name: 'add-expense',
+        builder: (context, state) => const ExpenseFormScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.editExpense,
+        name: 'edit-expense',
+        builder: (context, state) => ExpenseFormScreen(
+          expenseId: state.pathParameters['id'],
+        ),
+      ),
+
       // Rooms & Beds Routes (Phase 06)
       GoRoute(
         path: AppRoutes.addRoom,
@@ -220,73 +252,78 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
 
-      // Remaining Sub-modules under More & Profile
+      // Services & Complaints Routes (Phase 09)
       GoRoute(
         path: AppRoutes.services,
         name: 'services',
-        builder: (context, state) => const ModuleOverviewScreen(
-          title: 'Services & Complaints',
-          phaseLabel: 'Phase 09 Module',
-          description:
-              'Track plumbing, electrical, AC, cleaning, and maintenance complaints by PG, room, and bed.',
-          icon: Icons.build_circle_outlined,
+        builder: (context, state) => const ServicesListScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.addService,
+        name: 'add-service',
+        builder: (context, state) => const ServiceFormScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.serviceDetail,
+        name: 'service-detail',
+        builder: (context, state) => ServiceDetailScreen(
+          complaintId: state.pathParameters['id'] ?? '',
         ),
       ),
+      GoRoute(
+        path: AppRoutes.editService,
+        name: 'edit-service',
+        builder: (context, state) => ServiceFormScreen(
+          complaintId: state.pathParameters['id'],
+        ),
+      ),
+
+      // Employees Routes (Phase 10)
       GoRoute(
         path: AppRoutes.employees,
         name: 'employees',
-        builder: (context, state) => const ModuleOverviewScreen(
-          title: 'Employees',
-          phaseLabel: 'Phase 10 Module',
-          description:
-              'Manage watchmen, cleaners, cooks, managers, attendance, leaves, and monthly salaries.',
-          icon: Icons.badge_outlined,
+        builder: (context, state) => const EmployeesListScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.addEmployee,
+        name: 'add-employee',
+        builder: (context, state) => const EmployeeFormScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.employeeDetail,
+        name: 'employee-detail',
+        builder: (context, state) => EmployeeDetailScreen(
+          employeeId: state.pathParameters['id'] ?? '',
         ),
       ),
       GoRoute(
+        path: AppRoutes.editEmployee,
+        name: 'edit-employee',
+        builder: (context, state) => EmployeeFormScreen(
+          employeeId: state.pathParameters['id'],
+        ),
+      ),
+
+      // Reports, Notices, Visitors, Settings & Profile (Phases 12-13)
+      GoRoute(
         path: AppRoutes.reports,
         name: 'reports',
-        builder: (context, state) => const ModuleOverviewScreen(
-          title: 'Reports & Analytics',
-          phaseLabel: 'Phase 12 Module',
-          description:
-              'View property-wise revenue, expenses, occupancy charts, and export PDF/Excel statements.',
-          icon: Icons.bar_chart_rounded,
-        ),
+        builder: (context, state) => const ReportsScreen(),
       ),
       GoRoute(
         path: AppRoutes.notices,
         name: 'notices',
-        builder: (context, state) => const ModuleOverviewScreen(
-          title: 'Notices & Announcements',
-          phaseLabel: 'Phase 13 Module',
-          description:
-              'Publish important announcements and rules to specific PG locations or all tenants.',
-          icon: Icons.campaign_outlined,
-        ),
+        builder: (context, state) => const NoticesScreen(),
       ),
       GoRoute(
         path: AppRoutes.visitors,
         name: 'visitors',
-        builder: (context, state) => const ModuleOverviewScreen(
-          title: 'Visitor Register',
-          phaseLabel: 'Phase 13 Module',
-          description:
-              'Maintain digital visitor entry and exit logs across all PG locations.',
-          icon: Icons.how_to_reg_outlined,
-        ),
+        builder: (context, state) => const VisitorsScreen(),
       ),
       GoRoute(
         path: AppRoutes.settings,
         name: 'settings',
-        builder: (context, state) => const ModuleOverviewScreen(
-          title: 'Settings',
-          phaseLabel: 'Phase 13 Module',
-          description:
-              'Configure English/Hindi localization, billing dates, reminders, and data backup.',
-          icon: Icons.settings_outlined,
-          showPropertySelector: false,
-        ),
+        builder: (context, state) => const SettingsScreen(),
       ),
       GoRoute(
         path: AppRoutes.profile,

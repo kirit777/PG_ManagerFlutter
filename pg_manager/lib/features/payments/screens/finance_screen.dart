@@ -1,3 +1,4 @@
+import 'package:pg_manager/core/localization/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +12,7 @@ import 'package:pg_manager/domain/entities/rent_record.dart';
 import 'package:pg_manager/features/auth/providers/auth_provider.dart';
 import 'package:pg_manager/features/dashboard/providers/dashboard_provider.dart';
 import 'package:pg_manager/features/dashboard/widgets/property_selector_card.dart';
+import 'package:pg_manager/features/expenses/providers/expense_provider.dart';
 import 'package:pg_manager/features/payments/providers/rent_provider.dart';
 import 'package:pg_manager/features/payments/services/receipt_pdf_service.dart';
 import 'package:pg_manager/features/payments/widgets/collect_rent_sheet.dart';
@@ -20,7 +22,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 enum _FinanceSegment {
   rentDues('Rent & Dues'),
-  paymentHistory('Receipts & History');
+  expenses('Expenses'),
+  paymentHistory('Receipts');
 
   const _FinanceSegment(this.label);
   final String label;
@@ -106,6 +109,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     final user = ref.watch(currentUserProvider);
     final canCollect =
         user?.hasPermission(AppPermission.collectRentAndPayments) ?? false;
+    final canManageExpenses =
+        user?.hasPermission(AppPermission.manageExpenses) ?? false;
 
     final properties = ref.watch(accessiblePropertiesProvider).valueOrNull ??
         const <PgProperty>[];
@@ -113,15 +118,17 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     final billingMonth = ref.watch(selectedBillingMonthProvider);
     final activeFilter = ref.watch(rentStatusFilterProvider);
     final summary = ref.watch(rentSummaryProvider);
+    final expenseSummary = ref.watch(expenseSummaryProvider);
     final allRecordsAsync = ref.watch(rentRecordsProvider);
     final filteredRecordsAsync = ref.watch(filteredRentRecordsProvider);
     final transactionsAsync = ref.watch(paymentTransactionsProvider);
+    final filteredExpensesAsync = ref.watch(filteredExpensesProvider);
 
     final allRecords = allRecordsAsync.valueOrNull ?? const <RentRecord>[];
 
     return Scaffold(
-      appBar: const PgAppBar(
-        title: 'Rent & Finance',
+      appBar: PgAppBar(
+        title: context.tr('rent_finance'),
         showBackButton: false,
       ),
       body: SafeArea(
@@ -177,53 +184,63 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            if (_segment == _FinanceSegment.rentDues) ...[
-              PgCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs,
-                  vertical: AppSpacing.xs,
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Previous Month',
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.chevron_left_rounded),
-                      onPressed: () => ref
-                          .read(selectedBillingMonthProvider.notifier)
-                          .previousMonth(),
-                    ),
-                    Expanded(
-                      child: Text(
-                        _formatBillingMonthLabel(billingMonth),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Next Month',
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.chevron_right_rounded),
-                      onPressed: () => ref
-                          .read(selectedBillingMonthProvider.notifier)
-                          .nextMonth(),
-                    ),
-                    if (canCollect) ...[
-                      const SizedBox(width: AppSpacing.xxs),
-                      PgPrimaryButton(
-                        label: 'Generate',
-                        icon: Icons.auto_awesome_outlined,
-                        expanded: false,
-                        isLoading: _isGenerating,
-                        onPressed: _generateMonthlyRent,
-                      ),
-                    ],
-                  ],
-                ),
+            PgCard(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.xs,
               ),
-              const SizedBox(height: AppSpacing.sm),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Previous Month',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.chevron_left_rounded),
+                    onPressed: () => ref
+                        .read(selectedBillingMonthProvider.notifier)
+                        .previousMonth(),
+                  ),
+                  Expanded(
+                    child: Text(
+                      _formatBillingMonthLabel(billingMonth),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Next Month',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.chevron_right_rounded),
+                    onPressed: () => ref
+                        .read(selectedBillingMonthProvider.notifier)
+                        .nextMonth(),
+                  ),
+                  if (_segment == _FinanceSegment.rentDues && canCollect) ...[
+                    const SizedBox(width: AppSpacing.xxs),
+                    PgPrimaryButton(
+                      label: 'Generate',
+                      icon: Icons.auto_awesome_outlined,
+                      expanded: false,
+                      isLoading: _isGenerating,
+                      onPressed: _generateMonthlyRent,
+                    ),
+                  ],
+                  if (_segment == _FinanceSegment.expenses &&
+                      canManageExpenses &&
+                      properties.isNotEmpty) ...[
+                    const SizedBox(width: AppSpacing.xxs),
+                    PgPrimaryButton(
+                      label: '+ Expense',
+                      expanded: false,
+                      onPressed: () => context.push(AppRoutes.addExpense),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            if (_segment == _FinanceSegment.rentDues) ...[
               Row(
                 children: [
                   Expanded(
@@ -357,6 +374,116 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         onShareReceipt: () => ReceiptPdfService.shareReceipt(
                           businessName: user?.businessName ?? 'PG Manager',
                           record: record,
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ] else if (_segment == _FinanceSegment.expenses) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: PgMetricTile(
+                      label: 'Monthly Expenses',
+                      value:
+                          AppFormatters.currency(expenseSummary.totalExpenses),
+                      icon: Icons.receipt_long_outlined,
+                      tone: PgBadgeTone.warning,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: PgMetricTile(
+                      label: 'Net Operating',
+                      value: AppFormatters.currency(
+                        summary.totalCollected - expenseSummary.totalExpenses,
+                      ),
+                      icon: Icons.account_balance_outlined,
+                      tone: summary.totalCollected >=
+                              expenseSummary.totalExpenses
+                          ? PgBadgeTone.success
+                          : PgBadgeTone.error,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              filteredExpensesAsync.when(
+                loading: () =>
+                    const PgLoadingState(message: 'Loading expenses...'),
+                error: (e, _) => PgErrorState(message: e.toString()),
+                data: (expenses) {
+                  if (expenses.isEmpty) {
+                    return PgCard(
+                      child: PgEmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'No Expenses Recorded This Month',
+                        message:
+                            'Track electricity, water, internet, food, maintenance, and property expenses here.',
+                        actionLabel:
+                            canManageExpenses && properties.isNotEmpty
+                                ? '+ Add Expense'
+                                : null,
+                        onAction: canManageExpenses && properties.isNotEmpty
+                            ? () => context.push(AppRoutes.addExpense)
+                            : null,
+                      ),
+                    );
+                  }
+
+                  return ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: expenses.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AppSpacing.xs),
+                    itemBuilder: (context, index) {
+                      final exp = expenses[index];
+                      return PgCard(
+                        onTap: canManageExpenses
+                            ? () => context.push(
+                                  AppRoutes.editExpensePath(exp.id),
+                                )
+                            : null,
+                        padding: const EdgeInsets.all(AppSpacing.sm),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: colors.warningSoft,
+                                borderRadius: AppRadius.smAll,
+                              ),
+                              child: Icon(
+                                Icons.receipt_long_outlined,
+                                color: colors.warning,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(exp.title, style: textTheme.titleSmall),
+                                  Text(
+                                    '${exp.category.label} • ${exp.propertyName} • ${AppFormatters.date(exp.expenseDate)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              AppFormatters.currency(exp.amount),
+                              style: textTheme.titleSmall?.copyWith(
+                                color: colors.error,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       );
                     },

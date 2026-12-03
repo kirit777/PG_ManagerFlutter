@@ -4,6 +4,7 @@ abstract final class StorageKeys {
   static const String selectedPropertyId = 'selected_property_id';
   static const String themeMode = 'theme_mode';
   static const String localeCode = 'locale_code';
+  static const String selectedCountryCode = 'selected_country_code';
   static const String activeBusinessId = 'active_business_id';
 
   // Hive Cache Box Names

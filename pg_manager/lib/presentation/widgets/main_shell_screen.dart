@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pg_manager/core/localization/app_strings.dart';
 import 'package:pg_manager/core/theme/app_colors.dart';
 
 class MainShellScreen extends StatelessWidget {
@@ -32,31 +33,31 @@ class MainShellScreen extends StatelessWidget {
         child: NavigationBar(
           selectedIndex: navigationShell.currentIndex,
           onDestinationSelected: _onDestinationSelected,
-          destinations: const [
+          destinations: [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Home',
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: context.tr('tab_home'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.bed_outlined),
-              selectedIcon: Icon(Icons.bed_rounded),
-              label: 'Rooms',
+              icon: const Icon(Icons.bed_outlined),
+              selectedIcon: const Icon(Icons.bed_rounded),
+              label: context.tr('tab_rooms'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.people_outline_rounded),
-              selectedIcon: Icon(Icons.people_rounded),
-              label: 'Tenants',
+              icon: const Icon(Icons.people_outline_rounded),
+              selectedIcon: const Icon(Icons.people_rounded),
+              label: context.tr('tab_tenants'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.account_balance_wallet_outlined),
-              selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-              label: 'Finance',
+              icon: const Icon(Icons.account_balance_wallet_outlined),
+              selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
+              label: context.tr('tab_finance'),
             ),
             NavigationDestination(
-              icon: Icon(Icons.grid_view_outlined),
-              selectedIcon: Icon(Icons.grid_view_rounded),
-              label: 'More',
+              icon: const Icon(Icons.grid_view_outlined),
+              selectedIcon: const Icon(Icons.grid_view_rounded),
+              label: context.tr('tab_more'),
             ),
           ],
         ),
